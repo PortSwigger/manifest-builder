@@ -39,6 +39,24 @@ def test_number_like_strings_are_quoted(value: str) -> None:
     assert f"a: '{value}'" in dump_all_yaml([{"a": value}])
 
 
+@pytest.mark.parametrize(
+    "value",
+    ["N", "n", "Y", "y", "yes", "No", "TRUE", "false", "On", "OFF"],
+)
+def test_strings_go_yaml_reads_as_booleans_are_quoted(value: str) -> None:
+    # go-yaml, as Kubernetes and Argo CD parse with, reads YAML 1.1 booleans;
+    # PyYAML's resolver leaves out y and n, so without this a Grafana query's
+    # refId of N reached the API server as false.
+    text = dump_all_yaml([{value: value}])
+    assert f"'{value}': '{value}'" in text
+    assert yaml.safe_load(text) == {value: value}
+
+
+@pytest.mark.parametrize("value", ["Nope", "yesterday", "onto", "NN", "t", "f"])
+def test_words_that_only_start_like_booleans_are_left_bare(value: str) -> None:
+    assert f"a: {value}\n" in dump_all_yaml([{"a": value}])
+
+
 @pytest.mark.parametrize("value", ["v1.0", "032445865269-a", "abc", "1:30", ""])
 def test_other_strings_are_left_alone(value: str) -> None:
     assert yaml.safe_load(dump_all_yaml([{"a": value}]))["a"] == value

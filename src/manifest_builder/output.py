@@ -54,6 +54,17 @@ def reset_written_paths() -> None:
 
 NUMBER_LIKE = re.compile(r"[-+]?[0-9][0-9_]*(\.[0-9_]*)?([eE][-+]?[0-9]+)?")
 
+#: The strings go-yaml reads as booleans when they are bare: YAML 1.1's bool
+#: values. PyYAML's resolver leaves out y, Y, n and N, so it writes those bare.
+#: Keep in step with GO_YAML_BOOLS in rust/src/dump.rs.
+GO_YAML_BOOLS = frozenset(
+    {
+        *("y", "Y", "yes", "Yes", "YES", "n", "N", "no", "No", "NO"),
+        *("true", "True", "TRUE", "false", "False", "FALSE"),
+        *("on", "On", "ON", "off", "Off", "OFF"),
+    }
+)
+
 
 def _literal_str_representer(dumper: yaml.Dumper, data: str) -> yaml.Node:
     """Represent multi-line strings using literal block scalar (|-) syntax.
@@ -65,10 +76,13 @@ def _literal_str_representer(dumper: yaml.Dumper, data: str) -> yaml.Node:
     like 032445865269 as a float, because the 8 and 9 rule out octal and its
     float parser accepts the leading zero. The API server then rejects it
     against a string-typed field.
+
+    Strings go-yaml reads as booleans are quoted for the same reason: a
+    Grafana query's refId of N reached the API server as false.
     """
     if "\n" in data:
         return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
-    if NUMBER_LIKE.fullmatch(data):
+    if NUMBER_LIKE.fullmatch(data) or data in GO_YAML_BOOLS:
         return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="'")
     return dumper.represent_scalar("tag:yaml.org,2002:str", data)
 
