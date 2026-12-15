@@ -4,9 +4,9 @@
 //! `yaml.dump_all(docs, Dumper=CDumper, default_flow_style=False,
 //! sort_keys=False, allow_unicode=True)` with manifest-builder's str
 //! representer (literal style for multi-line, single quotes for number-like
-//! strings). The emitter is a port of libyaml 0.2.5's emitter.c, restricted
-//! to block style with empty flow collections, which is all that dump call
-//! can produce. Anything else (other Python types, shared containers that
+//! strings and for strings go-yaml reads as booleans). The emitter is a port
+//! of libyaml 0.2.5's emitter.c, restricted to block style with empty flow
+//! collections, which is all that dump call can produce. Anything else (other Python types, shared containers that
 //! PyYAML would emit as anchors) raises `Fallback`.
 
 use std::collections::HashSet;
@@ -25,6 +25,13 @@ const MAX_DEPTH: usize = 512;
 
 static NUMBER_LIKE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\A[-+]?[0-9][0-9_]*(\.[0-9_]*)?([eE][-+]?[0-9]+)?\z").unwrap());
+
+/// YAML 1.1's bool values, which go-yaml reads as booleans when bare. Keep in
+/// step with `GO_YAML_BOOLS` in output.py.
+const GO_YAML_BOOLS: [&str; 22] = [
+    "y", "Y", "yes", "Yes", "YES", "n", "N", "no", "No", "NO", "true", "True", "TRUE", "false",
+    "False", "FALSE", "on", "On", "ON", "off", "Off", "OFF",
+];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Style {
@@ -758,7 +765,7 @@ fn represent_scalar(obj: &Bound<'_, PyAny>) -> PyResult<Scalar> {
             .to_owned();
         let style = if value.contains('\n') {
             Style::Literal
-        } else if NUMBER_LIKE.is_match(&value) {
+        } else if NUMBER_LIKE.is_match(&value) || GO_YAML_BOOLS.contains(&value.as_str()) {
             Style::Single
         } else {
             Style::Any

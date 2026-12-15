@@ -72,6 +72,10 @@ DUMP_CASES = [
     "",
     "true",
     "yes",
+    "y",  # go-yaml reads these bare as booleans; PyYAML would not quote them
+    "N",
+    "On",
+    "OFF",
     "null",
     "~",
     "0123",
